@@ -7,6 +7,7 @@ function [Data,FileList] = module_load_SABER(Settings,InstInfo,Vars)
 %
 %change log:
 %  2026/11/29 [Claude] SABER times >= 24 h now counted from the event's own date (were +1 day late)
+%  2026/11/29 [Claude] SABER times counted from the orbit's start day (first post-midnight profiles were a day early)
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -57,10 +58,26 @@ for DayNumber=floor(min(Settings.TimeRange))-1:1:floor(max(Settings.TimeRange));
     f = strsplit(File{1},filesep); FileList{end+1} = f{end}; clear f;
 
     %put dates in a useful unit. We'll handle time within day later, as this can be quite computationally expensive.
-    for iEl=1:1:numel(OldData.Data.date)
+    %'time' (ms) counts from midnight of the day the orbit STARTED (orbit-file Data_Start_Time/Data_End_Time; consecutive profiles
+    % are 72 s apart across midnight), but 'date' (yyyyddd) is usually the event's own UTC date and for the first profile(s) after
+    % midnight keeps the start day, with time >= 24 h. So take S = the orbit's start day = the commonest value over its events of
+    % datenum(date) - (event time >= 24 h), per orbit and per file. At a year boundary 'date' can read e.g. 2006366 for 2007-01-01.
+    nEv = numel(OldData.Data.date);
+    DateFile = nan(1,nEv); Late = zeros(1,nEv); MedT = nan(1,nEv); %events with no valid time: Late = 0, day NaN (never selected)
+    for iEl=1:1:nEv
       id = num2str(OldData.Data.date(iEl));
-      OldData.Data.Date(iEl) = datenum(str2double(id(1:4)),1,str2double(id(5:7)),0,0,0);
+      DateFile(iEl) = datenum(str2double(id(1:4)),1,str2double(id(5:7)),0,0,0);
+      t = OldData.Data.time(:,iEl); t = t(t >= 0);
+      if ~isempty(t); MedT(iEl) = median(t); Late(iEl) = double(MedT(iEl) >= 86400000); end
     end
+    S = nan(1,nEv); Orb = OldData.Data.orbit(:)';
+    for iOrb = unique(Orb(~isnan(Orb)))
+      idx = find(Orb == iOrb);
+      S(idx) = mode(DateFile(idx)-Late(idx));
+    end
+    OldData.Data.S = S;
+    OldData.Data.Date = floor(S + MedT./86400000); %the day each event actually belongs to
+    clear nEv DateFile Late MedT S Orb iOrb idx t
 
     %create source profile indices
     OldData.Data.SourceProf = repmat(1:1:numel(OldData.Data.orbit),size(OldData.Data.time,1),1);
@@ -93,16 +110,10 @@ for DayNumber=floor(min(Settings.TimeRange))-1:1:floor(max(Settings.TimeRange));
   Store.Alt(Store.Alt > 1000) = NaN;
 
   %time is a bit more awkward. This is horrible, but it is what it is.
-  Working.date = repmat(Working.date,[1,size(Working.time,1)])';
-  year = floor(Working.date./1000);
-  dn   = Working.date - year.*1000;
-  s    = Working.time./1000; s(s < 0) = NaN;
-  s(s >= 86400) = s(s >= 86400) - 86400;
-  %(fixed 2026/11/22: hour and minute were 1,1, offsetting all times by +1h01m.
-  % 'time' counts from midnight of the day the orbit started, while 'date' is the event's own UTC date (checked against
-  % GATS per-orbit Level 2A files: Data_Start_Time/Data_End_Time, orbit continuity, tpSolarZen), so subtract a day where time >= 24 h.
-  % At a year boundary 'date' can read e.g. 2006366 for 2007-01-01, which datenum rolls over correctly)
-  Store.Time = datenum(year,1,dn,0,0,s)';
+  s    = Working.time; s(s < 0) = NaN;
+  %(fixed 2026/11/22: hour and minute were 1,1, offsetting all times by +1h01m.)
+  %time = orbit start day (S, found when the file was loaded) + time/86400000 days; no other day correction
+  Store.Time = (repmat(Working.S,[size(s,1),1]) + s./86400000)';
 
   %store in main repository, and tidy
   Store = module_conform_vars(Store,Settings); %put AdditionalVars on the [profiles x levels] grid

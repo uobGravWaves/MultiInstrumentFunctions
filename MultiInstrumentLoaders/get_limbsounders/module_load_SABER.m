@@ -6,6 +6,7 @@ function [Data,FileList] = module_load_SABER(Settings,InstInfo,Vars)
 %Corwin Wright, c.wright@bath.ac.uk, 05/NOV/2023
 %
 %change log:
+%  2026/11/29 [Claude] month-end events whose day is in the next month were dropped
 %  2026/11/29 [Claude] SABER times >= 24 h now counted from the event's own date (were +1 day late)
 %  2026/11/29 [Claude] SABER times counted from the orbit's start day (first post-midnight profiles were a day early)
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -32,6 +33,7 @@ end
 %monthly files, ugh
 OldData.Data = struct();
 OldData.Name = '';
+PrevData = OldData; %previous month's file, kept: its last-day orbits can hold events whose day is the 1st of the next month
 
 for DayNumber=floor(min(Settings.TimeRange))-1:1:floor(max(Settings.TimeRange));  %we need to use the day before the start as well as the underlying data format is orbit-based, not day-based
 
@@ -50,6 +52,7 @@ for DayNumber=floor(min(Settings.TimeRange))-1:1:floor(max(Settings.TimeRange));
   if ~strcmp(OldData.Name,File{1});
 
     %load file
+    PrevData = OldData;
     OldData.Name = File{1};
     OldData.Data = rCDF(File{1});
 
@@ -87,7 +90,12 @@ for DayNumber=floor(min(Settings.TimeRange))-1:1:floor(max(Settings.TimeRange));
   clear File y m
 
   %select the day we actually want
-  Working = OldData.Data;
+  %on the 1st of a month, also take events of this day that sit in the previous month's file (orbit started on its last day)
+  Sources = {OldData.Data};
+  if day(datetime(DayNumber,'ConvertFrom','datenum')) == 1 && ~isempty(PrevData.Name); Sources = {PrevData.Data,OldData.Data}; end
+
+  for iSrc = 1:1:numel(Sources)
+  Working = Sources{iSrc};
   OnThisDay = find(floor(Working.Date) == DayNumber);
   Working = reduce_struct(Working,OnThisDay,{'orbit','date','MetaData'},2);
   Working.orbit = Working.orbit(OnThisDay); Working.date = Working.date(OnThisDay);
@@ -118,6 +126,7 @@ for DayNumber=floor(min(Settings.TimeRange))-1:1:floor(max(Settings.TimeRange));
   %store in main repository, and tidy
   Store = module_conform_vars(Store,Settings); %put AdditionalVars on the [profiles x levels] grid
   Data = cat_struct(Data,Store,1);
+  end %sources
 
 end; clear  dn id iEl iVar OldData s Store year working
 if Settings.Verbose == 1; textprogressbar(100); textprogressbar('!'); end

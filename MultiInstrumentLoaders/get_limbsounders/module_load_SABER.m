@@ -4,6 +4,9 @@ function [Data,FileList] = module_load_SABER(Settings,InstInfo,Vars)
 %module to prepare data from SABER for get_limbsounders()
 %
 %Corwin Wright, c.wright@bath.ac.uk, 05/NOV/2023
+%
+%change log:
+%  2026/11/29 [Claude] SABER times >= 24 h now counted from the event's own date (were +1 day late)
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -94,8 +97,11 @@ for DayNumber=floor(min(Settings.TimeRange))-1:1:floor(max(Settings.TimeRange));
   year = floor(Working.date./1000);
   dn   = Working.date - year.*1000;
   s    = Working.time./1000; s(s < 0) = NaN;
-  %(fixed 2026/11/22: hour and minute were 1,1, offsetting all times by +1h01m. 'time' is ms since midnight of 'date';
-  % it can exceed 86400 s for orbits crossing midnight, which datenum handles correctly)
+  s(s >= 86400) = s(s >= 86400) - 86400;
+  %(fixed 2026/11/22: hour and minute were 1,1, offsetting all times by +1h01m.
+  % 'time' counts from midnight of the day the orbit started, while 'date' is the event's own UTC date (checked against
+  % GATS per-orbit Level 2A files: Data_Start_Time/Data_End_Time, orbit continuity, tpSolarZen), so subtract a day where time >= 24 h.
+  % At a year boundary 'date' can read e.g. 2006366 for 2007-01-01, which datenum rolls over correctly)
   Store.Time = datenum(year,1,dn,0,0,s)';
 
   %store in main repository, and tidy

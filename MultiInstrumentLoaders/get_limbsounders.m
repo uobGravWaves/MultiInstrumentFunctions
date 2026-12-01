@@ -61,6 +61,18 @@ function Data =  get_limbsounders(TimeRange,Instrument,varargin)
 %                                            in log(pressure) (exact for an isothermal layer), except for 'nearest', 'next' and 'previous'.
 %     ExtrapData      (logical,      false)  allow extrapolation of data beyond the limits of the input if interpolating
 %     SamplePath      (char,            '')  path to sampled data, used when instrument is "Sampler"
+%     MLSHeight       (char,         'gph')  MLS only: where the heights of the 55 levels come from. 'gph': the geopotential height of
+%                                            the same day's ML2GPH file (product L2GP-GPH, same version as the temperature file),
+%                                            converted to geometric height, so each profile has its own heights; days without a
+%                                            usable ML2GPH file, and profiles with all-fill GPH, get 'hydrostatic' heights, with a
+%                                            warning and the record, per point, in the output field AltSource (1 ML2GPH product, 2 hydrostatic from temperature, 3 product at a
+%                                            point failing the Python loader's MLS screening rules (a priori dominated, or outside
+%                                            261-0.00046 hPa), 4 hydrostatic through a temperature failing them). Every level has a height.
+%                                            'hydrostatic': integrated from the temperature, anchored at 100 hPa to a table of the
+%                                            product's mean 100 hPa height by month and latitude. 'pressure': the heights of the
+%                                            standard-atmosphere pressure levels, the same for every profile (the only choice before).
+%                                            With GetHindleyPWs the default is 'pressure' (those files were made so) and the others are an error.
+%                                            No MLS screening is applied (as for temperature): a temperature with no height is NaN.
 %
 %
 %       MiscInfo can load files from unspecified sources. To use this option, Instrument should be set to 'Misc', and
@@ -106,6 +118,7 @@ function Data =  get_limbsounders(TimeRange,Instrument,varargin)
 %  2026/11/24 [Claude] ALOMAR: each day's own heights used (was the first day's, 0.15 km off from 2007-05-14)
 %  2026/11/25 [Claude] pressure interpolated in log(pressure), not linearly (was up to 11% too high between MIPAS levels)
 %  2026/11/25 [Claude] MLS: newest version used if several files match a day (was the first, v05 on 155 days of 2026)
+%  2026/12/01 [Claude] MLS: MLSHeight option (gph, hydrostatic, pressure); default gph (heights from the ML2GPH product)
 %
 %
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -228,6 +241,7 @@ addParameter(p,       'FilePath',      '',@ischar   )
 addParameter(p,     'InterpType', 'linear',@ischar  )
 addParameter(p,     'ExtrapData',   false,@islogical)
 addParameter(p,     'SamplePath',      '',@ischar   )
+addParameter(p,      'MLSHeight',      '',@ischar   ) %'' = 'gph' ('pressure' with GetHindleyPWs)
 
 
 
@@ -246,6 +260,17 @@ clearvars -except InstInfo Settings
 %replace the instrument name with its canonical form (validatestring accepts any case and unambiguous
 %abbreviations, e.g. 'saber' or 'SAB', but struct fields and the module switch below need e.g. 'SABER')
 Settings.Instrument = validatestring(Settings.Instrument,fieldnames(InstInfo));
+
+%where the MLS heights come from: 'gph' (default), 'hydrostatic' or 'pressure'; 'pressure' with GetHindleyPWs (those files were made so)
+if ~isempty(Settings.MLSHeight)
+  Settings.MLSHeight = validatestring(Settings.MLSHeight,{'gph','hydrostatic','pressure'});
+  if ~strcmp(Settings.Instrument,'MLS'); error('MLSHeight is for MLS only, not %s',Settings.Instrument); end
+  if Settings.GetHindleyPWs == true && ~strcmp(Settings.MLSHeight,'pressure')
+    error('MLSHeight ''%s'' cannot be combined with GetHindleyPWs (the planetary-wave files were made with heights from pressure): use ''pressure''',Settings.MLSHeight);
+  end
+elseif Settings.GetHindleyPWs == true; Settings.MLSHeight = 'pressure';
+else;                                  Settings.MLSHeight = 'gph';
+end
 
 %extract just the metadata for the instrument we want
 InstInfo  = InstInfo.(Settings.Instrument);
@@ -360,6 +385,8 @@ if Settings.Verbose == 1; disp('--> Loading data'); end
 if Settings.GetHindleyPWs == true; Vars = [{'Lat','Lon','Time','Temp_Residual','Temp_PW','Pres','Alt','SourceProf','SourceFile'},Settings.AdditionalVars];
 else;                              Vars = [{'Lat','Lon','Time','Temp',                   'Pres','Alt','SourceProf','SourceFile'},Settings.AdditionalVars];
 end
+%MLS heights from the ML2GPH product or the temperature: the source of each profile's heights is also returned
+if strcmp(Settings.Instrument,'MLS') && ~strcmp(Settings.MLSHeight,'pressure'); Vars = [Vars,{'AltSource'}]; end
 
 %get the data for this instrument using the appropriate module
 switch Settings.Instrument
@@ -452,7 +479,7 @@ if Settings.OriginalZ == false
     %'nearest', so the output contains only values that occur in the data; everything else uses InterpType.
     %(Per-profile integers, e.g. orbit numbers, are constant down each profile, so are unaffected.)
     ThisInterp = Settings.InterpType;
-    if any(strcmp(Settings.AdditionalVars,Vars{iVar})) && (isnumeric(b) || islogical(b))
+    if (any(strcmp(Settings.AdditionalVars,Vars{iVar})) || strcmp(Vars{iVar},'AltSource')) && (isnumeric(b) || islogical(b))
       v = b(isfinite(b));
       if ~isempty(v) && all(v == round(v)); ThisInterp = 'nearest'; end
       clear v

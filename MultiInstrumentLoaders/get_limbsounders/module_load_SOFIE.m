@@ -4,6 +4,9 @@ function [Data,FileList] = module_load_SOFIE(Settings,InstInfo,Vars)
 %module to prepare data from SOFIE for get_limbsounders()
 %
 %Corwin Wright, c.wright@bath.ac.uk, 05/NOV/2023
+%
+%change log:
+%  2026/12/01 [Claude] SOFIE times take the day from the file's Date field (last event of some files was a day early)
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -20,12 +23,24 @@ FileList = {};
 %% load the data
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
+%the day of an event is the file's Date (yyyyddd), not the day in the file name: the last event of some files is on the next day.
+%so the day before the first requested day is read too, if its file has an event on or after the first day
+EventDay = @(D) datenum(floor(D./1000),1,mod(D,1000));
+FirstDay = floor(min(Settings.TimeRange));
+[y,~,~] = datevec(FirstDay-1); dn = date2doy(FirstDay-1);
+File = wildcardsearch(InstInfo.Path,['Level2_',sprintf('%04d',y),sprintf('%03d',dn)]);
+if numel(File) > 0
+  Working = rCDF(File{1});
+  if max(EventDay(Working.Date),[],'omitnan') >= FirstDay; FirstDay = FirstDay-1; end
+  clear Working
+end; clear y dn File
+
 if Settings.Verbose == 1;
-  textprogressbar('----> Loading SOFIE data '); 
-  k = 0; n = floor(max(Settings.TimeRange))-floor(min(Settings.TimeRange))+1; %number of days looped over
+  textprogressbar('----> Loading SOFIE data ');
+  k = 0; n = floor(max(Settings.TimeRange))-FirstDay+1; %number of days looped over
 end
 
-for DayNumber=floor(min(Settings.TimeRange)):1:floor(max(Settings.TimeRange));
+for DayNumber=FirstDay:1:floor(max(Settings.TimeRange));
   
   if Settings.Verbose == 1; 
     k = k+1;
@@ -53,7 +68,7 @@ for DayNumber=floor(min(Settings.TimeRange)):1:floor(max(Settings.TimeRange));
       case 'Lon';  Store.Lon   = Working.Longitude_83km;
       case 'Alt';  Store.Alt   = Working.Altitude';
       case 'Pres'; Store.Pres  = Working.Pressure';
-      case 'Time'; Store.Time  = DayNumber+Working.Time_UT./24;
+      case 'Time'; Store.Time  = EventDay(Working.Date)+Working.Time_UT./24;
       case 'SourceProf'; Store.SourceProf = repmat((1:1:size(Store.Lat,1))',1,size(Store.Alt,2));
       case 'SourceFile'; Store.SourceFile = ones(size(Store.SourceProf)).*FileCount;
       otherwise;

@@ -124,7 +124,7 @@ for DayNumber=floor(min(Settings.TimeRange))-1:1:floor(max(Settings.TimeRange));
   Store.Time = (repmat(Working.S,[size(s,1),1]) + s./86400000)';
 
   %store in main repository, and tidy
-  Store = module_conform_vars(Store,Settings); %put AdditionalVars on the [profiles x levels] grid
+  Store = conform_vars(Store,Settings); %put AdditionalVars on the [profiles x levels] grid
   Data = cat_struct(Data,Store,1);
   end %sources
 

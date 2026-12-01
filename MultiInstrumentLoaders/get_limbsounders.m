@@ -411,7 +411,7 @@ end
 clear FileCount;
 
 %in the below postprocessing, variables which are not of the 'standard' shape (profs x height) will
-%cause issues. The modules put AdditionalVars onto this grid where they can (module_conform_vars), and
+%cause issues. The modules put AdditionalVars onto this grid where they can (conform_vars), and
 %stop with an error otherwise, unless IgnoreNonModal is set. In that case, list the variables whose
 %first two dimensions do not match Lat (the reference [profiles x levels] grid) so they are passed
 %through untouched. Tables are not listed: they are subset by profile like other data below.

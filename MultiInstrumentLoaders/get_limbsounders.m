@@ -61,18 +61,17 @@ function Data =  get_limbsounders(TimeRange,Instrument,varargin)
 %                                            in log(pressure) (exact for an isothermal layer), except for 'nearest', 'next' and 'previous'.
 %     ExtrapData      (logical,      false)  allow extrapolation of data beyond the limits of the input if interpolating
 %     SamplePath      (char,            '')  path to sampled data, used when instrument is "Sampler"
-%     MLSHeight       (char,         'gph')  MLS only: where the heights of the 55 levels come from. 'gph': the geopotential height of
-%                                            the same day's ML2GPH file (product L2GP-GPH, same version as the temperature file),
-%                                            converted to geometric height, so each profile has its own heights; days without a
-%                                            usable ML2GPH file, and profiles with all-fill GPH, get 'hydrostatic' heights, with a
-%                                            warning and the record, per point, in the output field AltSource (1 ML2GPH product, 2 hydrostatic from temperature, 3 product at a
-%                                            point failing the Python loader's MLS screening rules (a priori dominated, or outside
-%                                            261-0.00046 hPa), 4 hydrostatic through a temperature failing them). Every level has a height.
-%                                            'hydrostatic': integrated from the temperature, anchored at 100 hPa to a table of the
-%                                            product's mean 100 hPa height by month and latitude. 'pressure': the heights of the
-%                                            standard-atmosphere pressure levels, the same for every profile (the only choice before).
-%                                            With GetHindleyPWs the default is 'pressure' (those files were made so) and the others are an error.
-%                                            No MLS screening is applied (as for temperature): a temperature with no height is NaN.
+%     MLSHeight       (char,         'gph')  MLS only: source of the heights of the 55 levels
+%                                              'gph'         - ML2GPH product of the same day and version, converted to
+%                                                              geometric height. Days or profiles without it get
+%                                                              'hydrostatic' heights, with a warning
+%                                              'hydrostatic' - integrated from the temperature, anchored at 100 hPa to a
+%                                                              climatology of the product
+%                                              'pressure'    - standard-atmosphere heights of the pressure levels, the same
+%                                                              for every profile. Default and only choice with GetHindleyPWs
+%                                            The output field AltSource gives the source of each point: 1 product,
+%                                            2 hydrostatic, 3 and 4 the same but at or through a point failing the MLS
+%                                            screening rules. No screening is applied: a temperature with no height is NaN
 %
 %
 %       MiscInfo can load files from unspecified sources. To use this option, Instrument should be set to 'Misc', and
@@ -261,12 +260,13 @@ clearvars -except InstInfo Settings
 %abbreviations, e.g. 'saber' or 'SAB', but struct fields and the module switch below need e.g. 'SABER')
 Settings.Instrument = validatestring(Settings.Instrument,fieldnames(InstInfo));
 
-%where the MLS heights come from: 'gph' (default), 'hydrostatic' or 'pressure'; 'pressure' with GetHindleyPWs (those files were made so)
+%source of the MLS heights. The Hindley PW files were made with heights from pressure
 if ~isempty(Settings.MLSHeight)
   Settings.MLSHeight = validatestring(Settings.MLSHeight,{'gph','hydrostatic','pressure'});
   if ~strcmp(Settings.Instrument,'MLS'); error('MLSHeight is for MLS only, not %s',Settings.Instrument); end
   if Settings.GetHindleyPWs == true && ~strcmp(Settings.MLSHeight,'pressure')
-    error('MLSHeight ''%s'' cannot be combined with GetHindleyPWs (the planetary-wave files were made with heights from pressure): use ''pressure''',Settings.MLSHeight);
+    error(['MLSHeight ''%s'' cannot be combined with GetHindleyPWs (the planetary-wave files ', ...
+           'were made with heights from pressure): use ''pressure'''],Settings.MLSHeight);
   end
 elseif Settings.GetHindleyPWs == true; Settings.MLSHeight = 'pressure';
 else;                                  Settings.MLSHeight = 'gph';
@@ -385,7 +385,7 @@ if Settings.Verbose == 1; disp('--> Loading data'); end
 if Settings.GetHindleyPWs == true; Vars = [{'Lat','Lon','Time','Temp_Residual','Temp_PW','Pres','Alt','SourceProf','SourceFile'},Settings.AdditionalVars];
 else;                              Vars = [{'Lat','Lon','Time','Temp',                   'Pres','Alt','SourceProf','SourceFile'},Settings.AdditionalVars];
 end
-%MLS heights from the ML2GPH product or the temperature: the source of each profile's heights is also returned
+%also return the source of the MLS heights
 if strcmp(Settings.Instrument,'MLS') && ~strcmp(Settings.MLSHeight,'pressure'); Vars = [Vars,{'AltSource'}]; end
 
 %get the data for this instrument using the appropriate module
@@ -443,9 +443,7 @@ end
 
 if Settings.OriginalZ == false
 
-  %unwrap longitudes along each profile (dim 2, levels), to make interpolation safe across the dateline
-  %(fixed 2026/11/22: unwrap() of a matrix works down columns, i.e. across profiles, so a profile crossing the
-  % dateline was interpolated between e.g. 179 and -179 deg. Only finite values are unwrapped, so NaN levels cannot break it)
+  %unwrap longitudes along each profile, to make interpolation safe across the dateline
   Data.Lon = deg2rad(Data.Lon);
   for iProf=1:1:size(Data.Lon,1)
     Fin = isfinite(Data.Lon(iProf,:));
@@ -475,9 +473,7 @@ if Settings.OriginalZ == false
     a = NaN(sz);
     if ismatrix(a); sz(3) = 1; end
 
-    %AdditionalVars whose finite values are all integers (flags, counts, indices) are interpolated with
-    %'nearest', so the output contains only values that occur in the data; everything else uses InterpType.
-    %(Per-profile integers, e.g. orbit numbers, are constant down each profile, so are unaffected.)
+    %AdditionalVars whose values are all integers (flags, counts) use 'nearest', to keep valid values
     ThisInterp = Settings.InterpType;
     if (any(strcmp(Settings.AdditionalVars,Vars{iVar})) || strcmp(Vars{iVar},'AltSource')) && (isnumeric(b) || islogical(b))
       v = b(isfinite(b));
@@ -485,9 +481,8 @@ if Settings.OriginalZ == false
       clear v
     end
 
-    %pressure falls roughly exponentially with height, so interpolate log(pressure): exact for an
-    %isothermal layer, while linear interpolation overestimates it between levels. Not needed for
-    %methods that only pick existing values. Pressures <= 0 have no log and become NaN.
+    %interpolate pressure in log(pressure), which is exact for an isothermal layer
+    %not needed for methods that only pick existing values. Pressures <= 0 become NaN
     LogPres = strcmp(Vars{iVar},'Pres') && ~any(strcmpi(ThisInterp,{'nearest','next','previous'}));
     if LogPres; b(b <= 0) = NaN; b = log(b); end
 
@@ -542,7 +537,7 @@ end
 
 %longitude
 Data.Lon(Data.Lon > 180) = Data.Lon(Data.Lon > 180)-360;
-Data.Lon(Data.Lon < -180) = Data.Lon(Data.Lon < -180)+360; %(added 2026/11/22: these were previously removed as outliers)
+Data.Lon(Data.Lon < -180) = Data.Lon(Data.Lon < -180)+360;
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

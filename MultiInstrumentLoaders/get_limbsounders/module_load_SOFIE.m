@@ -23,9 +23,10 @@ FileList = {};
 %% load the data
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-%the day of an event is the file's Date (yyyyddd), not the day in the file name: the last event of some files is on the next day.
-%so the day before the first requested day is read too, if its file has an event on or after the first day
+%the day of an event comes from the file's Date (yyyyddd), as the last event of a file can be on the next day
 EventDay = @(D) datenum(floor(D./1000),1,mod(D,1000));
+
+%so start a day early if the previous day's file has an event in our range
 FirstDay = floor(min(Settings.TimeRange));
 [y,~,~] = datevec(FirstDay-1); dn = date2doy(FirstDay-1);
 File = wildcardsearch(InstInfo.Path,['Level2_',sprintf('%04d',y),sprintf('%03d',dn)]);

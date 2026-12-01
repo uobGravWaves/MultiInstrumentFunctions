@@ -33,7 +33,7 @@ end
 %monthly files, ugh
 OldData.Data = struct();
 OldData.Name = '';
-PrevData = OldData; %previous month's file, kept: its last-day orbits can hold events whose day is the 1st of the next month
+PrevData = OldData; %previous month's file: its last orbits can hold events of the 1st of the next month
 
 for DayNumber=floor(min(Settings.TimeRange))-1:1:floor(max(Settings.TimeRange));  %we need to use the day before the start as well as the underlying data format is orbit-based, not day-based
 
@@ -61,26 +61,32 @@ for DayNumber=floor(min(Settings.TimeRange))-1:1:floor(max(Settings.TimeRange));
     f = strsplit(File{1},filesep); FileList{end+1} = f{end}; clear f;
 
     %put dates in a useful unit. We'll handle time within day later, as this can be quite computationally expensive.
-    %'time' (ms) counts from midnight of the day the orbit STARTED (orbit-file Data_Start_Time/Data_End_Time; consecutive profiles
-    % are 72 s apart across midnight), but 'date' (yyyyddd) is usually the event's own UTC date and for the first profile(s) after
-    % midnight keeps the start day, with time >= 24 h. So take S = the orbit's start day = the commonest value over its events of
-    % datenum(date) - (event time >= 24 h), per orbit and per file. At a year boundary 'date' can read e.g. 2006366 for 2007-01-01.
-    nEv = numel(OldData.Data.date);
-    DateFile = nan(1,nEv); Late = zeros(1,nEv); MedT = nan(1,nEv); %events with no valid time: Late = 0, day NaN (never selected)
-    for iEl=1:1:nEv
+    %'time' (ms) counts from midnight of the day the orbit started, so we need that day
+    %'date' (yyyyddd) is the event's own day, except just after midnight where it keeps the start day
+    %at a year boundary 'date' can read e.g. 2006366 for 2007-01-01
+    NEvents  = numel(OldData.Data.date);
+    FileDate = nan(1,NEvents);
+    MidTime  = nan(1,NEvents);
+    for iEl=1:1:NEvents
       id = num2str(OldData.Data.date(iEl));
-      DateFile(iEl) = datenum(str2double(id(1:4)),1,str2double(id(5:7)),0,0,0);
+      FileDate(iEl) = datenum(str2double(id(1:4)),1,str2double(id(5:7)),0,0,0);
       t = OldData.Data.time(:,iEl); t = t(t >= 0);
-      if ~isempty(t); MedT(iEl) = median(t); Late(iEl) = double(MedT(iEl) >= 86400000); end
+      if ~isempty(t); MidTime(iEl) = median(t); end
     end
-    S = nan(1,nEv); Orb = OldData.Data.orbit(:)';
-    for iOrb = unique(Orb(~isnan(Orb)))
-      idx = find(Orb == iOrb);
-      S(idx) = mode(DateFile(idx)-Late(idx));
+    AfterMidnight = double(MidTime >= 86400000);
+
+    %the start day of an orbit is the commonest value over its events
+    StartDay = nan(1,NEvents);
+    Orbit    = OldData.Data.orbit(:)';
+    for iOrbit = unique(Orbit(~isnan(Orbit)))
+      InOrbit = find(Orbit == iOrbit);
+      StartDay(InOrbit) = mode(FileDate(InOrbit)-AfterMidnight(InOrbit));
     end
-    OldData.Data.S = S;
-    OldData.Data.Date = floor(S + MedT./86400000); %the day each event actually belongs to
-    clear nEv DateFile Late MedT S Orb iOrb idx t
+    OldData.Data.StartDay = StartDay;
+
+    %and hence the day each event belongs to (NaN if it has no valid time)
+    OldData.Data.Date = floor(StartDay + MidTime./86400000);
+    clear NEvents FileDate MidTime AfterMidnight StartDay Orbit iOrbit InOrbit t
 
     %create source profile indices
     OldData.Data.SourceProf = repmat(1:1:numel(OldData.Data.orbit),size(OldData.Data.time,1),1);
@@ -89,44 +95,46 @@ for DayNumber=floor(min(Settings.TimeRange))-1:1:floor(max(Settings.TimeRange));
   end
   clear File y m
 
-  %select the day we actually want
-  %on the 1st of a month, also take events of this day that sit in the previous month's file (orbit started on its last day)
+  %on the 1st of a month, some events of this day are in the previous month's file
   Sources = {OldData.Data};
-  if day(datetime(DayNumber,'ConvertFrom','datenum')) == 1 && ~isempty(PrevData.Name); Sources = {PrevData.Data,OldData.Data}; end
-
-  for iSrc = 1:1:numel(Sources)
-  Working = Sources{iSrc};
-  OnThisDay = find(floor(Working.Date) == DayNumber);
-  Working = reduce_struct(Working,OnThisDay,{'orbit','date','MetaData'},2);
-  Working.orbit = Working.orbit(OnThisDay); Working.date = Working.date(OnThisDay);
-  if numel(OnThisDay) == 0; continue; end
-  clear OnThisDay
-
-  %now, extract the values we want
-  Store.Lat = Working.tplatitude';
-  Store.Lon = Working.tplongitude';
-  Store.Pres = Working.pressure';
-  Store.Alt  = Working.tpaltitude';
-  Store.SourceProf  = Working.SourceProf';
-  Store.SourceFile  = Working.SourceFile';
-  Store.Temp = Working.ktemp';
-  for iAdditional = 1:1:numel(Settings.AdditionalVars)
-    Store.(Settings.AdditionalVars{iAdditional}) = Working.(Settings.AdditionalVars{iAdditional})';
+  if day(datetime(DayNumber,'ConvertFrom','datenum')) == 1 && ~isempty(PrevData.Name)
+    Sources = {PrevData.Data,OldData.Data};
   end
 
-  %remove bad heights, as they break the interpolation below
-  Store.Alt(Store.Alt > 1000) = NaN;
+  for iSource=1:1:numel(Sources)
 
-  %time is a bit more awkward. This is horrible, but it is what it is.
-  s    = Working.time; s(s < 0) = NaN;
-  %(fixed 2026/11/22: hour and minute were 1,1, offsetting all times by +1h01m.)
-  %time = orbit start day (S, found when the file was loaded) + time/86400000 days; no other day correction
-  Store.Time = (repmat(Working.S,[size(s,1),1]) + s./86400000)';
+    %select the day we actually want
+    Working = Sources{iSource};
+    OnThisDay = find(floor(Working.Date) == DayNumber);
+    Working = reduce_struct(Working,OnThisDay,{'orbit','date','MetaData'},2);
+    Working.orbit = Working.orbit(OnThisDay); Working.date = Working.date(OnThisDay);
+    if numel(OnThisDay) == 0; continue; end
+    clear OnThisDay
 
-  %store in main repository, and tidy
-  Store = conform_vars(Store,Settings); %put AdditionalVars on the [profiles x levels] grid
-  Data = cat_struct(Data,Store,1);
-  end %sources
+    %now, extract the values we want
+    Store.Lat = Working.tplatitude';
+    Store.Lon = Working.tplongitude';
+    Store.Pres = Working.pressure';
+    Store.Alt  = Working.tpaltitude';
+    Store.SourceProf  = Working.SourceProf';
+    Store.SourceFile  = Working.SourceFile';
+    Store.Temp = Working.ktemp';
+    for iAdditional = 1:1:numel(Settings.AdditionalVars)
+      Store.(Settings.AdditionalVars{iAdditional}) = Working.(Settings.AdditionalVars{iAdditional})';
+    end
+
+    %remove bad heights, as they break the interpolation below
+    Store.Alt(Store.Alt > 1000) = NaN;
+
+    %time is the orbit's start day plus the time in ms
+    s    = Working.time; s(s < 0) = NaN;
+    Store.Time = (repmat(Working.StartDay,[size(s,1),1]) + s./86400000)';
+
+    %store in main repository, and tidy
+    Store = conform_vars(Store,Settings); %put AdditionalVars on the [profiles x levels] grid
+    Data = cat_struct(Data,Store,1);
+
+  end; clear iSource
 
 end; clear  dn id iEl iVar OldData s Store year working
 if Settings.Verbose == 1; textprogressbar(100); textprogressbar('!'); end

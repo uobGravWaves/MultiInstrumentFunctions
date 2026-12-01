@@ -319,7 +319,7 @@ if Settings.PadandTaper
 
 
   %now, zero-pad the data out to the requested full height range
-  %(fields that are not numeric or logical, e.g. tables of metadata, cannot be zero-padded and are left as they are)
+  %fields that are not numeric or logical (e.g. tables) are left unpadded
   Vars = fieldnames(Data);
   if ExtraLevelsTop    > 0;
     for iVar=1:1:numel(Vars);
@@ -531,8 +531,7 @@ for iProf=NProfiles:-1:1
     end
 
     %discard the profile completely if we fall below the minimum acceptable fraction of safe data
-    %the fraction is over the original levels only: PadandTaper levels have zero Lat/Lon/Time, so always pass
-    %(fixed 2026/11/22: previously counted over all levels, so padding lowered the effective threshold)
+    %the fraction is over the original levels only, as PadandTaper levels always pass
     if Settings.NoDistDiscard ~= 1 & (sum(ismember(Bad,OrigLevs))/numel(OrigLevs) > 1-Settings.MinFracInProf) ;
       OutData.FailReason(iProf,:) = 2; 
       clear Bad dt dx CoSpectrum; 
@@ -540,7 +539,6 @@ for iProf=NProfiles:-1:1
     end
 
     %if we pass the above, discard any heights where we failed either individually
-    %(fixed 2026/11/22: FailReason(iProf,Bad) only reached the first peak page; ',:' covers all peaks)
     if numel(Bad) > 0; CoSpectrum(:,Bad) = NaN; OutData.FailReason(iProf,Bad,:) = 1; end
 
     %drop modal frequency
@@ -593,8 +591,7 @@ for iProf=NProfiles:-1:1
       end; clear iPeak 
     end; clear iLev pkval pkidx idx
 
-    %no amplitude means no wave: blank Lz too
-    %(fixed 2026/11/22: at FailReason 1 levels the cospectrum is all NaN, max() returned index 1, and Lz was 1/freqs(1))
+    %no amplitude means no wave, so blank Lz too
     Lz(isnan(A)) = NaN;
 
     %we need pressure to calculate the density. If we don't have it, estimate it from altitude

@@ -45,7 +45,7 @@ for Y=min(y):1:max(y);
   
   %file name
   k = k+1;
-  [~,f1,f2] = fileparts(FileName); FileList{k} = [f1,f2]; clear f1 f2  %file name only, as in the other modules
+  [~,f1,f2] = fileparts(FileName); FileList{k} = [f1,f2]; clear f1 f2
 
 
   %load each day
@@ -73,9 +73,7 @@ for Y=min(y):1:max(y);
     a.FN = ones(size(a.time_lidar)).*k;
     ProfsInFile = ProfsInFile + numel(a.time_lidar);
 
-    %heights of each profile [z x time], from its own day: the height grid can change between days
-    %(e.g. in 2007, from 5.25 km to 5.10 km on 2007-05-14). Previously z_lidar of the first day read was
-    %used for every day, putting later days 0.15 km too high. Days with fewer levels are NaN-padded by cat_struct
+    %heights of each profile [z x time], as the height grid can change between days
     a.ZP = repmat(a.z_lidar(:),1,numel(a.time_lidar));
 
     %store data
@@ -89,9 +87,10 @@ for Y=min(y):1:max(y);
 
 end; clear Y FileName y k
 
-%if no file was found for the requested year(s), return no profiles, as the other modules do for missing days
+%return no profiles if no file was found
 if ~exist('Store','var')
-  Data = struct(); for iVar=1:1:numel(Vars); Data.(Vars{iVar}) = []; end; clear iVar
+  Data = struct();
+  for iVar=1:1:numel(Vars); Data.(Vars{iVar}) = []; end; clear iVar
   return
 end
 
@@ -114,7 +113,7 @@ Data.Temp       = Store.([Res,'_lidar'])';
 Data.Lat        = ones(size(Data.Temp)).*Site.Lat;
 Data.Lon        = ones(size(Data.Temp)).*Site.Lon;
 Data.Time       = repmat(Store.time_lidar',1,size(Data.Temp,2));
-Data.Alt        = Store.ZP'; %each profile's own day's heights (was the first day's z_lidar for all, fixed 2026/11/24)
+Data.Alt        = Store.ZP';
 Data.Pres       = h2p(Data.Alt);
 Data.SourceFile = repmat(Store.FN',1,size(Data.Temp,2));
 Data.SourceProf = repmat(Store.PN',1,size(Data.Temp,2));

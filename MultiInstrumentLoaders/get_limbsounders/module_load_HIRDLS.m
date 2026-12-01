@@ -41,10 +41,7 @@ for DayNumber=floor(min(Settings.TimeRange)):1:floor(max(Settings.TimeRange));
   f = strsplit(File{1},filesep); FileList{end+1} = f{end}; clear f;
 
 
-  %read variables through the (unchanged, archival) reader hirdls_read, converting HIRDLS fill values to NaN.
-  %HIRDLS L2 declares _FillValue = MissingValue = -999 for e.g. Temperature, TemperaturePrecision, Altitude and
-  %Latitude (checked in the 2007-01-01 file; Pressure and Time declare none and are never -999).
-  %Previously the -999s were kept: removed from Temp only after interpolation, by the outlier check
+  %read a variable, with fill values (-999) as NaN
   GetH = @(Var) hirdls_fill_to_nan(hirdls_read(File{1},Var));
 
   %get ScanUpFlag, needed for the geolocation correction below. Kept separate from Store
@@ -107,8 +104,7 @@ for DayNumber=floor(min(Settings.TimeRange)):1:floor(max(Settings.TimeRange));
 
   clear m dz dx zidx Theta ScanSign
 
-  %put AdditionalVars on the [profiles x levels] grid (file orientation is [levels x profiles];
-  %geolocation fields are per-profile). hirdls_read returns a scalar NaN for unknown names, which errors here
+  %put AdditionalVars on the [profiles x levels] grid. An unknown name stops with an error here
   Store = conform_vars(Store,Settings);
 
   %all done! store in main repository and return

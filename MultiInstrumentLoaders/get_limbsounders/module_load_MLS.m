@@ -10,7 +10,7 @@ function [Data,FileList] = module_load_MLS(Settings,InstInfo,Vars)
 %
 %change log:
 %  2026/12/01 [Claude] files chosen by product name; MLSHeight option (gph, hydrostatic, pressure)
-%  2026/12/01 [Claude] tidied, helpers moved to private/
+%  2026/12/01 [Claude] tidied, helpers moved to private/; reader get_MLS replaced by mls_read
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -58,7 +58,7 @@ for DayNumber=floor(min(Settings.TimeRange)):1:floor(max(Settings.TimeRange));
   if NFound >  1; Duplicates{end+1} = sprintf('%s (used %s)',DayString,File{1}); end
 
   %load data for day, with fill values as NaN
-  Working = mls_fill_to_nan(get_MLS(File{1},'Temperature'));
+  Working = mls_fill_to_nan(mls_read(File{1},'Temperature'));
 
   %store file information
   FileCount = FileCount+1;
@@ -73,7 +73,7 @@ for DayNumber=floor(min(Settings.TimeRange)):1:floor(max(Settings.TimeRange));
     if strcmp(Mode,'gph')
       [GPHFile,NFound] = mls_file(AllFiles,'L2GP-GPH',File{1});
       if NFound > 1; Duplicates{end+1} = sprintf('%s (GPH; used %s)',DayString,GPHFile{1}); end
-      if NFound > 0; GPH = mls_fill_to_nan(get_MLS(GPHFile{1},'GPH')); end
+      if NFound > 0; GPH = mls_fill_to_nan(mls_read(GPHFile{1},'GPH')); end
     end
 
     [Alt,AltSource,NHydro] = mls_heights(DayNumber,Working,GPH);

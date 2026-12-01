@@ -9,7 +9,7 @@ function [Alt,AltSource,NHydro] = mls_heights(DayNumber,Working,GPH)
 %
 %inputs:
 %  DayNumber - Matlab datenum of the day
-%  Working   - temperature file as loaded by get_MLS(), fill values as NaN
+%  Working   - temperature file as loaded by mls_read(), fill values as NaN
 %  GPH       - ML2GPH file of the same day, likewise. [] gives hydrostatic heights only
 %
 %outputs:
@@ -25,7 +25,7 @@ function [Alt,AltSource,NHydro] = mls_heights(DayNumber,Working,GPH)
 %% setup
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-%get_MLS gives [levels x profiles], we want [profiles x levels]
+%mls_read gives [levels x profiles], we want [profiles x levels]
 Temp    = double(Working.L2gpValue)';
 Pres    = double(Working.Pressure(:))';
 Lat     = double(Working.Latitude(:));

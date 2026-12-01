@@ -1,6 +1,6 @@
 function Working = mls_fill_to_nan(Working)
 %convert fill values to NaN
-%get_MLS returns raw values, so use the _FillValue each field declares in the file
+%mls_read returns raw values, so use the _FillValue each field declares in the file
 %negative L2gpPrecision values are meaningful (a priori influence), and are kept
 
 for Name = fieldnames(Working)'

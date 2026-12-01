@@ -104,8 +104,8 @@ function Output = get_context(LonPoints,LatPoints,varargin)
 %
 %  nph_getnet.m   - https://github.com/corwin365/MatlabFunctions/blob/master/FileHandling/netCDF/nph_getnet.m
 %  map_tessa.m    - https://github.com/corwin365/MatlabFunctions/blob/master/DatasetSpecific/TessaDEM/map_tessa.m
-%  p2h.m          - https://github.com/corwin365/MatlabFunctions/blob/master/GeophysicalAndTime/p2h.m
-%  h2p.m          - https://github.com/corwin365/MatlabFunctions/blob/master/GeophysicalAndTime/h2p.m
+%  p2h.m          - https://github.com/uobGravWaves/MultiInstrumentFunctions/blob/main/GeophysicalAndTime/p2h.m
+%  h2p.m          - https://github.com/uobGravWaves/MultiInstrumentFunctions/blob/main/GeophysicalAndTime/h2p.m
 %  date2doy.m     - https://github.com/corwin365/MatlabFunctions/blob/master/GeophysicalAndTime/date2doy.m
 %
 %If you have your data stored in the same directory hierarchy as on eepc-0184, you may find it useful to create a

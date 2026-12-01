@@ -10,7 +10,7 @@ function [Data,FileList] = module_load_MLS(Settings,InstInfo,Vars)
 %
 %change log:
 %  2026/12/01 [Claude] files chosen by product name; MLSHeight option (gph, hydrostatic, pressure)
-%  2026/12/01 [Claude] tidied, height code moved to mls_heights.m
+%  2026/12/01 [Claude] tidied, helpers moved to private/
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -133,7 +133,7 @@ for DayNumber=floor(min(Settings.TimeRange)):1:floor(max(Settings.TimeRange));
   end
 
   %store in main repository
-  Store = module_conform_vars(Store,Settings); %put AdditionalVars on the [profiles x levels] grid
+  Store = conform_vars(Store,Settings); %put AdditionalVars on the [profiles x levels] grid
   Data = cat_struct(Data,Store,1);
 
   clear Store iVar y dn File Working AllFiles Alt AltSource GPH GPHFile NHydro NFound DayString Temp
@@ -166,68 +166,5 @@ end
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 return
-
-end
-
-function [File,NFound] = mls_file(Files,Product,Like)
-%newest file of a product for the day
-%Product is e.g. 'L2GP-Temperature', matched against the file name only
-%Like is optional: a file whose version (major and minor) must be shared
-%File is a 1-element cell array, or empty if NFound is 0
-
-%version [major minor cycle] of each file, -1 if not in the name
-Version = -ones(numel(Files),3);
-Keep    = false(numel(Files),1);
-for iFile=1:1:numel(Files)
-  [~,Name,Ext]     = fileparts(Files{iFile});
-  Keep(iFile)      = contains([Name,Ext],Product) && isfile(Files{iFile});
-  Version(iFile,:) = mls_version(Files{iFile});
-end
-
-if nargin > 2
-  Wanted = mls_version(Like);
-  Keep   = Keep & Wanted(1) >= 0 & Version(:,1) == Wanted(1) & Version(:,2) == Wanted(2);
-end
-
-Files   = Files(Keep);
-Version = Version(Keep,:);
-NFound  = numel(Files);
-
-%highest version then highest cycle (06-04 > 06-03 > 05-04, c02 > c01); the first of equals
-[~,Newest] = max(Version*[1e8;1e4;1]);
-File = Files(Newest);
-
-end
-
-function Version = mls_version(File)
-%version of a file, from its name
-%e.g. [6 1 1] from MLS-Aura_L2GP-GPH_v06-01-c01_2007d001.he5
-
-[~,Name,Ext] = fileparts(File);
-Tokens = regexpi([Name,Ext],'_v(\d+)-(\d+)-c(\d+)_','tokens','once');
-if isempty(Tokens); Version = [-1 -1 -1]; else; Version = str2double(Tokens); end
-
-end
-
-function Working = mls_fill_to_nan(Working)
-%convert fill values to NaN
-%get_MLS returns raw values, so use the _FillValue each field declares in the file
-%negative L2gpPrecision values are meaningful (a priori influence), and are kept
-
-for Name = fieldnames(Working)'
-  X = Working.(Name{1});
-  if ~isnumeric(X) || isempty(X); continue; end
-  for Group = {'Data Fields','Geolocation Fields'}
-
-    %skip if the field is not in this group, or declares no fill value
-    try;   Fill = h5readatt(Working.file,['/HDFEOS/SWATHS/',Working.swath,'/',Group{1},'/',Name{1}],'_FillValue');
-    catch; continue; end
-
-    %compare in the field's own class, so that single-precision fills match exactly
-    Bad = (X == Fill);
-    if any(Bad(:)); X = double(X); X(Bad) = NaN; Working.(Name{1}) = X; end
-    break
-  end
-end
 
 end

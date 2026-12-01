@@ -89,7 +89,7 @@ for DayNumber=FirstDay:1:floor(max(Settings.TimeRange));
 
 
   %store in main repository, and tidy
-  Store = module_conform_vars(Store,Settings); %put AdditionalVars on the [profiles x levels] grid
+  Store = conform_vars(Store,Settings); %put AdditionalVars on the [profiles x levels] grid
   Data = cat_struct(Data,Store,1);
 
 end; clear DayNumber

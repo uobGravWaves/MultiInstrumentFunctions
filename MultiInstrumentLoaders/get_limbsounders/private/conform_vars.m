@@ -1,4 +1,4 @@
-function Store = module_conform_vars(Store,Settings)
+function Store = conform_vars(Store,Settings)
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %put user-requested AdditionalVars onto the [profiles x levels] grid

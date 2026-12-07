@@ -75,7 +75,7 @@ function Data =  get_limbsounders(TimeRange,Instrument,varargin)
 %
 %
 %       MiscInfo can load files from unspecified sources. To use this option, Instrument should be set to 'Misc', and
-%       the data files must be formatted the same way as the GNSS and ACE custom format. The MiscInfo array should contain:
+%       the data files must be formatted the same way as our old ACE daily files (Lat, Lon, Alt, Time, Temp, Pres). The MiscInfo array should contain:
 %         MiscInfo{1}: the filesystem path containing the data. Data can be in subdirectories of this or at the top level.
 %         MiscInfo{2}: an identifying string in the filename any place before the date. This can be the empty string ''.
 %
@@ -118,6 +118,7 @@ function Data =  get_limbsounders(TimeRange,Instrument,varargin)
 %  2026/11/25 [Claude] pressure interpolated in log(pressure), not linearly (was up to 11% too high between MIPAS levels)
 %  2026/11/25 [Claude] MLS: newest version used if several files match a day (was the first, v05 on 155 days of 2026)
 %  2026/12/01 [Claude] MLS: MLSHeight option (gph, hydrostatic, pressure); default gph (heights from the ML2GPH product)
+%  2026/12/07 [Claude] ACE: reads the ACE team's v5.3 netCDF file, not our daily Matlab files (adds 2023 and ~2% more profiles); pressure in hPa (was atm)
 %
 %
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -128,7 +129,7 @@ function Data =  get_limbsounders(TimeRange,Instrument,varargin)
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 %ACE-FTS
-%only currently loads temperature and pressure, as generated from GLC data
+%temperature and pressure, from the GLC (geolocated) data
 InstInfo.ACE.TimeRange      = [datenum(2004,1,35),datenum(9999,999,999)]; %still running at time of writing
 InstInfo.ACE.HeightRange    = [18,125]; %data are available outside this range but are entirely a priori
 InstInfo.ACE.Path           = [LocalDataDir,'/ACE/raw/'];
@@ -392,7 +393,8 @@ if strcmp(Settings.Instrument,'MLS') && ~strcmp(Settings.MLSHeight,'pressure'); 
 switch Settings.Instrument
  %standard instruments
   case 'ALOMAR';              [Data,FileList] = module_load_ALOMAR(  Settings,InstInfo,Vars);
-  case {'ACE','GNSS','Misc'}; [Data,FileList] = module_load_ACE_GNSS(Settings,InstInfo,Vars);
+  case 'ACE';                 [Data,FileList] = module_load_ACE(     Settings,InstInfo,Vars);
+  case {'GNSS','Misc'};       [Data,FileList] = module_load_ACE_GNSS(Settings,InstInfo,Vars);
   case {'AIRS','IASI'};       [Data,FileList] = module_load_AIRS(    Settings,InstInfo,Vars);
   case 'HIRDLS';              [Data,FileList] = module_load_HIRDLS(  Settings,InstInfo,Vars);
   case 'MIPAS';               [Data,FileList] = module_load_MIPAS(   Settings,InstInfo,Vars);

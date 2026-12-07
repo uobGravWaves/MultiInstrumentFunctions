@@ -26,8 +26,11 @@ Several child functions used in this routine can currently be found in https://g
     Lars Hoffman's 3D  retrieval netCDF files: https://datapub.fz-juelich.de/slcs/airs/gravity_waves/data/retrieval/  
     _Important note: this function returns the AIRS data as a 2D heights vs profiles matrix, which is not standard for AIRS as it takes no account of the granular structure, and is thus only useful in some cases. It also thins out the data by default to reduce volume- how much it does this can be specified in the function._
 
-**ACE, GNSS, Misc:** <br />
-    custom Matlab save format produced from the original ACE and GNSS files - contact us for details. With additional  options set to locate the files, any other files in this data format can also be loaded.
+**ACE:** <br />
+    the ACE team's v5.3 GLC netCDF file, ACEFTS_L2_v5p3_GLC.nc: https://databace.scisat.ca/level2/ (registration needed)  
+
+**GNSS, Misc:** <br />
+    custom Matlab save format produced from the original GNSS files - contact us for details. With additional  options set to locate the files, any other files in this data format can also be loaded.
 
 <br /><br />
 

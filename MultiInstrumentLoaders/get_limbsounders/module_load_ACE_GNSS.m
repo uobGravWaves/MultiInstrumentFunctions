@@ -1,7 +1,8 @@
 function [Data,FileList] = module_load_ACE_GNSS(Settings,InstInfo,Vars)
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-%module to prepare data from ACE-FTS and GNSS for get_limbsounders()
+%module to prepare data from GNSS and Misc files for get_limbsounders()
+%(ACE-FTS is now loaded by module_load_ACE)
 %
 %Corwin Wright, c.wright@bath.ac.uk, 05/NOV/2023
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -37,7 +38,6 @@ for DayNumber=floor(min(Settings.TimeRange)):1:floor(max(Settings.TimeRange));
   [y,~,~] = datevec(DayNumber); dn = date2doy(DayNumber);
   switch Settings.Instrument
     case 'GNSS'; File = [InstInfo.Path,'/',sprintf('%04d',y),filesep,'merged_ro_',sprintf('%04d',y),'_',sprintf('%03d',dn),'.mat'];
-    case  'ACE'; File = [InstInfo.Path,'/',sprintf('%04d',y),filesep,'ace_v52_',  sprintf('%04d',y),'d',sprintf('%03d',dn),'.mat'];
     case 'Misc'; 
       File = wildcardsearch(InstInfo.Path,['*',InstInfo.Identifier,'*',sprintf('%04d',y),'d',sprintf('%03d',dn),'*.mat']);
       if numel(File) == 0; continue; end
@@ -75,12 +75,12 @@ for DayNumber=floor(min(Settings.TimeRange)):1:floor(max(Settings.TimeRange));
       case 'Time';
         switch Settings.Instrument
           case 'GNSS';          Store.Time = repmat(InstData.MetaData.time,[1,size(InstData.Lat,2)]);
-          case {'ACE','Misc'};  Store.Time = InstData.Time;
+          case 'Misc';          Store.Time = InstData.Time;
         end
       case 'Alt';
         switch Settings.Instrument
           case 'GNSS';          Store.Alt  = repmat(InstData.MSL_alt,[size(InstData.Lat,1),1]);
-          case {'ACE','Misc'};  Store.Alt = InstData.Alt;
+          case 'Misc';          Store.Alt = InstData.Alt;
         end
       case 'SourceProf';Store.SourceProf = single(repmat(1:1:size(Store.Lat,1),size(Store.Lat,2),1)');
       case 'SourceFile';Store.SourceFile = ones(size(Store.SourceProf)).*FileCount;

@@ -119,6 +119,7 @@ function Data =  get_limbsounders(TimeRange,Instrument,varargin)
 %  2026/11/25 [Claude] MLS: newest version used if several files match a day (was the first, v05 on 155 days of 2026)
 %  2026/12/01 [Claude] MLS: MLSHeight option (gph, hydrostatic, pressure); default gph (heights from the ML2GPH product)
 %  2026/12/07 [Claude] ACE: reads the ACE team's v5.3 netCDF file, not our daily Matlab files (adds 2023 and ~2% more profiles); pressure in hPa (was atm)
+%  2026/12/09 [Claude] GNSS: reads merged_ro_yyyy_ddd.nc if present, else the old .mat; pressure in hPa (was Pa)
 %
 %
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

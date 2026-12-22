@@ -4,6 +4,9 @@ function [Data,FileList] = module_load_MIPAS(Settings,InstInfo,Vars)
 %module to prepare data from MIPAS for get_limbsounders()
 %
 %Corwin Wright, c.wright@bath.ac.uk, 05/NOV/2023
+%
+%change log:
+%  2026/12/22 [Claude] rCDF called with method 2, so array order no longer depends on the rCDF version
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -38,7 +41,7 @@ for DayNumber=floor(min(Settings.TimeRange)):1:floor(max(Settings.TimeRange));
   if numel(File) == 0; clear y dn File; continue; end
 
   %load data and pull out vars
-  Working = rCDF(File{1});
+  Working = rCDF(File{1},2);
 
   %store file information
   FileCount = FileCount+1;

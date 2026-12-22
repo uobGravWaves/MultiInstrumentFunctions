@@ -7,6 +7,7 @@ function [Data,FileList] = module_load_SOFIE(Settings,InstInfo,Vars)
 %
 %change log:
 %  2026/12/01 [Claude] SOFIE times take the day from the file's Date field (last event of some files was a day early)
+%  2026/12/22 [Claude] rCDF called with method 2, so array order no longer depends on the rCDF version
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -31,7 +32,7 @@ FirstDay = floor(min(Settings.TimeRange));
 [y,~,~] = datevec(FirstDay-1); dn = date2doy(FirstDay-1);
 File = wildcardsearch(InstInfo.Path,['Level2_',sprintf('%04d',y),sprintf('%03d',dn)]);
 if numel(File) > 0
-  Working = rCDF(File{1});
+  Working = rCDF(File{1},2);
   if max(EventDay(Working.Date),[],'omitnan') >= FirstDay; FirstDay = FirstDay-1; end
   clear Working
 end; clear y dn File
@@ -54,7 +55,7 @@ for DayNumber=FirstDay:1:floor(max(Settings.TimeRange));
   if numel(File) == 0; clear y dn File;continue; end
 
   %load file
-  Working = rCDF(File{1});
+  Working = rCDF(File{1},2);
 
   %store file information
   FileCount = FileCount+1;

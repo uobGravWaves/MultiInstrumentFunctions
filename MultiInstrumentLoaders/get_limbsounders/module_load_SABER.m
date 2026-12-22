@@ -9,6 +9,7 @@ function [Data,FileList] = module_load_SABER(Settings,InstInfo,Vars)
 %  2026/11/29 [Claude] month-end events whose day is in the next month were dropped
 %  2026/11/29 [Claude] SABER times >= 24 h now counted from the event's own date (were +1 day late)
 %  2026/11/29 [Claude] SABER times counted from the orbit's start day (first post-midnight profiles were a day early)
+%  2026/12/22 [Claude] rCDF called with method 2, so array order no longer depends on the rCDF version
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -54,7 +55,7 @@ for DayNumber=floor(min(Settings.TimeRange))-1:1:floor(max(Settings.TimeRange));
     %load file
     PrevData = OldData;
     OldData.Name = File{1};
-    OldData.Data = rCDF(File{1});
+    OldData.Data = rCDF(File{1},2);
 
     %store file information
     FileCount = FileCount+1;

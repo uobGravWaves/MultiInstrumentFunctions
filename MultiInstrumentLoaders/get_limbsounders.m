@@ -50,7 +50,8 @@ function Data =  get_limbsounders(TimeRange,Instrument,varargin)
 %                                            (An integer-valued physical variable would also be treated as a flag: use OriginalZ if so.)
 %                                            Other shapes (e.g. scalars) stop with an error unless IgnoreNonModal is set.
 %     DateWarning     (logical,       true)  warn the user that data aren't available for the requested date
-%     GetHindleyPWs   (logical,      false)  get Hindley23 PW data for the instrument rather than raw data
+%     GetHindleyPWs   (logical,      false)  return Hindley23 PW data (Temp_PW, Temp_Residual) instead of Temp: GNSS, HIRDLS,
+%                                            MLS, SABER, from the saved fits of atmosgw.curate (pws/yyyy/INST_PWfits_yyyydddd.nc)
 %     IgnoreNonModal  (logical,      false)  pass through AdditionalVars that cannot be put on the [profiles x levels] grid (e.g. metadata)
 %                                            without postprocessing (no interpolation, time/lat/lon subsetting or outlier removal)
 %     FileSource      (logical,      false)  pass out original point locations as file list plus for each point a file and profile number
@@ -68,7 +69,8 @@ function Data =  get_limbsounders(TimeRange,Instrument,varargin)
 %                                              'hydrostatic' - integrated from the temperature, anchored at 100 hPa to a
 %                                                              climatology of the product
 %                                              'pressure'    - standard-atmosphere heights of the pressure levels, the same
-%                                                              for every profile. Default and only choice with GetHindleyPWs
+%                                                              for every profile
+%                                            With GetHindleyPWs it must match the saved fits ('gph')
 %                                            The output field AltSource gives the source of each point: 1 product,
 %                                            2 hydrostatic, 3 and 4 the same but at or through a point failing the MLS
 %                                            screening rules. No screening is applied: a temperature with no height is NaN
@@ -121,6 +123,7 @@ function Data =  get_limbsounders(TimeRange,Instrument,varargin)
 %  2026/12/07 [Claude] ACE: reads the ACE team's v5.3 netCDF file, not our daily Matlab files (adds 2023 and ~2% more profiles); pressure in hPa (was atm)
 %  2026/12/09 [Claude] GNSS: reads merged_ro_yyyy_ddd.nc if present, else the old .mat; pressure in hPa (was Pa)
 %  2026/12/14 [Claude] GNSS: netCDF day files only (the old .mat files are gone)
+%  2026/12/15 [Claude] GetHindleyPWs: waves from curate's saved PWfits netCDF on the raw data (old _PWs_ .mat files retired)
 %
 %
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -243,7 +246,7 @@ addParameter(p,       'FilePath',      '',@ischar   )
 addParameter(p,     'InterpType', 'linear',@ischar  )
 addParameter(p,     'ExtrapData',   false,@islogical)
 addParameter(p,     'SamplePath',      '',@ischar   )
-addParameter(p,      'MLSHeight',      '',@ischar   ) %'' = 'gph' ('pressure' with GetHindleyPWs)
+addParameter(p,      'MLSHeight',      '',@ischar   ) %'' = 'gph'
 
 
 
@@ -263,16 +266,16 @@ clearvars -except InstInfo Settings
 %abbreviations, e.g. 'saber' or 'SAB', but struct fields and the module switch below need e.g. 'SABER')
 Settings.Instrument = validatestring(Settings.Instrument,fieldnames(InstInfo));
 
-%source of the MLS heights. The Hindley PW files were made with heights from pressure
+%source of the MLS heights
 if ~isempty(Settings.MLSHeight)
   Settings.MLSHeight = validatestring(Settings.MLSHeight,{'gph','hydrostatic','pressure'});
   if ~strcmp(Settings.Instrument,'MLS'); error('MLSHeight is for MLS only, not %s',Settings.Instrument); end
-  if Settings.GetHindleyPWs == true && ~strcmp(Settings.MLSHeight,'pressure')
-    error(['MLSHeight ''%s'' cannot be combined with GetHindleyPWs (the planetary-wave files ', ...
-           'were made with heights from pressure): use ''pressure'''],Settings.MLSHeight);
-  end
-elseif Settings.GetHindleyPWs == true; Settings.MLSHeight = 'pressure';
-else;                                  Settings.MLSHeight = 'gph';
+else; Settings.MLSHeight = 'gph';
+end
+
+%planetary waves are saved for these instruments only
+if Settings.GetHindleyPWs == true && ~any(strcmp(Settings.Instrument,{'GNSS','HIRDLS','MLS','SABER'}))
+  error('GetHindleyPWs is for GNSS, HIRDLS, MLS and SABER only, not %s',Settings.Instrument);
 end
 
 %extract just the metadata for the instrument we want
@@ -333,24 +336,12 @@ end
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-%% this function can also load Hindley23 PW data for each instrument
-%this is assumed to be in the same root path as the data, but with
-%/raw replaced with /pws. We call this by overriding the InstInfo.
+%% this function can also return Hindley23 PW data for each instrument
+%the saved fits are in the same root path as the data, but with
+%/raw replaced with /pws
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-
-if Settings.GetHindleyPWs == true
-
-  %first, alter the path to call the PW directory
-  InstInfo.Path = strrep(InstInfo.Path,'/raw/','/pws/');
-
-  %now, produce a copy of the instrument's real name
-  InstInfo.Inst = Settings.Instrument;
-
-  %and replace the instrument name with a call to the PW loader
-  Settings.Instrument = 'HindleyPWs';
-
-end
+if Settings.GetHindleyPWs == true; InstInfo.PWPath = strrep(InstInfo.Path,'/raw/','/pws/'); end
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% when using miscellaneous data or an override path, set the path here
@@ -385,9 +376,7 @@ if Settings.Verbose == 1; disp('--> Loading data'); end
 % + any additional vars requested if valid for that instrument
 
 %list of variables
-if Settings.GetHindleyPWs == true; Vars = [{'Lat','Lon','Time','Temp_Residual','Temp_PW','Pres','Alt','SourceProf','SourceFile'},Settings.AdditionalVars];
-else;                              Vars = [{'Lat','Lon','Time','Temp',                   'Pres','Alt','SourceProf','SourceFile'},Settings.AdditionalVars];
-end
+Vars = [{'Lat','Lon','Time','Temp','Pres','Alt','SourceProf','SourceFile'},Settings.AdditionalVars];
 %also return the source of the MLS heights
 if strcmp(Settings.Instrument,'MLS') && ~strcmp(Settings.MLSHeight,'pressure'); Vars = [Vars,{'AltSource'}]; end
 
@@ -404,15 +393,20 @@ switch Settings.Instrument
   case 'SABER';               [Data,FileList] = module_load_SABER(   Settings,InstInfo,Vars);
   case 'SOFIE';               [Data,FileList] = module_load_SOFIE(   Settings,InstInfo,Vars);
  %sampler output
-  case 'Sampler';             [Data,FileList] = module_load_sampler( Settings,InstInfo,Vars); 
- %pw data loader  
-  case 'HindleyPWs';          [Data,FileList] = module_load_pwdata(  Settings,InstInfo,Vars);
+  case 'Sampler';             [Data,FileList] = module_load_sampler( Settings,InstInfo,Vars);
  %fail case
   otherwise
     disp(['Instrument ',Settings.Instrument,' not currently handled by this function, terminating'])
     return
 end
 clear FileCount;
+
+%planetary waves at each point from the saved fits, and the temperature minus them, in place of Temp
+%(waves only where the temperature passes the outlier test below, as in atmosgw.curate)
+if Settings.GetHindleyPWs == true
+  Data = module_load_pwdata(Data,Settings,InstInfo);
+  Vars = [Vars(1:3),{'Temp_Residual','Temp_PW'},Vars(5:end)];
+end
 
 %in the below postprocessing, variables which are not of the 'standard' shape (profs x height) will
 %cause issues. The modules put AdditionalVars onto this grid where they can (conform_vars), and
